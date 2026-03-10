@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -16,13 +17,18 @@ import {
   Home
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useUser, useFirestore } from "@/firebase";
+import { doc, collection } from "firebase/firestore";
+import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 interface LessonViewerProps {
-  lesson: GeneratePersonalizedLessonOutput;
+  lesson: GeneratePersonalizedLessonOutput & { sessionId?: string };
   onReset: () => void;
 }
 
 export function LessonViewer({ lesson, onReset }: LessonViewerProps) {
+  const { user } = useUser();
+  const db = useFirestore();
   const [activeIndex, setActiveIndex] = useState(0);
   const [completed, setCompleted] = useState<Set<number>>(new Set());
 
@@ -33,11 +39,30 @@ export function LessonViewer({ lesson, onReset }: LessonViewerProps) {
   const toggleComplete = (index: number) => {
     setCompleted((prev) => {
       const next = new Set(prev);
+      const isNowCompleted = !next.has(index);
+      
       if (next.has(index)) {
         next.delete(index);
       } else {
         next.add(index);
       }
+
+      // Save progress to Firestore
+      if (user && db && lesson.sessionId) {
+        const progressId = `module_${index}`;
+        const progressRef = doc(db, "users", user.uid, "learningSessions", lesson.sessionId, "userModuleProgress", progressId);
+        
+        setDocumentNonBlocking(progressRef, {
+          id: progressId,
+          userId: user.uid,
+          learningSessionId: lesson.sessionId,
+          lessonModuleId: progressId, // Simplified for MVP
+          isCompleted: isNowCompleted,
+          completedAt: isNowCompleted ? new Date().toISOString() : null,
+          startedAt: new Date().toISOString(),
+        }, { merge: true });
+      }
+
       return next;
     });
   };

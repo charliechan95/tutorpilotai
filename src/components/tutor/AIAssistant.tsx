@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -7,12 +8,19 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MessageSquareText, Send, Sparkles, X } from "lucide-react";
 import { clarifyLessonMaterial } from "@/ai/flows/clarify-lesson-material-flow";
 import { useToast } from "@/hooks/use-toast";
+import { useUser, useFirestore } from "@/firebase";
+import { doc, collection } from "firebase/firestore";
+import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 interface AIAssistantProps {
   currentContent: string;
+  sessionId?: string;
+  moduleId?: string;
 }
 
-export function AIAssistant({ currentContent }: AIAssistantProps) {
+export function AIAssistant({ currentContent, sessionId, moduleId }: AIAssistantProps) {
+  const { user } = useUser();
+  const db = useFirestore();
   const [isOpen, setIsOpen] = useState(false);
   const [question, setQuestion] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -22,14 +30,46 @@ export function AIAssistant({ currentContent }: AIAssistantProps) {
   const handleAsk = async () => {
     if (!question.trim() || isLoading) return;
 
+    const userText = question.trim();
     setIsLoading(true);
     try {
       const response = await clarifyLessonMaterial({
         lessonMaterial: currentContent,
-        userQuestion: question.trim(),
+        userQuestion: userText,
       });
-      setConversation((prev) => [...prev, { q: question, a: response.clarification }]);
+      
+      setConversation((prev) => [...prev, { q: userText, a: response.clarification }]);
       setQuestion("");
+
+      // Persist conversation messages
+      if (user && db && sessionId) {
+        const msgCol = collection(db, "users", user.uid, "learningSessions", sessionId, "interactionMessages");
+        
+        // Save user message
+        const userMsgRef = doc(msgCol);
+        setDocumentNonBlocking(userMsgRef, {
+          id: userMsgRef.id,
+          learningSessionId: sessionId,
+          lessonModuleId: moduleId || "",
+          userId: user.uid,
+          sender: "user",
+          message: userText,
+          timestamp: new Date().toISOString(),
+        }, { merge: true });
+
+        // Save AI message
+        const aiMsgRef = doc(msgCol);
+        setDocumentNonBlocking(aiMsgRef, {
+          id: aiMsgRef.id,
+          learningSessionId: sessionId,
+          lessonModuleId: moduleId || "",
+          userId: user.uid,
+          sender: "ai",
+          message: response.clarification,
+          timestamp: new Date().toISOString(),
+        }, { merge: true });
+      }
+
     } catch (error) {
       toast({
         variant: "destructive",

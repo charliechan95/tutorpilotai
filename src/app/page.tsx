@@ -1,27 +1,93 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { generatePersonalizedLesson, GeneratePersonalizedLessonOutput } from "@/ai/flows/generate-personalized-lesson-flow";
 import { SubjectInput } from "@/components/tutor/SubjectInput";
 import { LessonViewer } from "@/components/tutor/LessonViewer";
 import { UpgradeCard } from "@/components/tutor/UpgradeCard";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, GraduationCap } from "lucide-react";
+import { useUser, useAuth, useFirestore } from "@/firebase";
+import { initiateAnonymousSignIn } from "@/firebase/non-blocking-login";
+import { collection, doc } from "firebase/firestore";
+import { setDocumentNonBlocking } from "@/firebase/non-blocking-updates";
 
 export default function Home() {
-  const [lesson, setLesson] = useState<GeneratePersonalizedLessonOutput | null>(null);
+  const { user, isUserLoading } = useUser();
+  const auth = useAuth();
+  const db = useFirestore();
+  const [lesson, setLesson] = useState<(GeneratePersonalizedLessonOutput & { sessionId: string }) | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
+  useEffect(() => {
+    if (!isUserLoading && !user && auth) {
+      initiateAnonymousSignIn(auth);
+    }
+  }, [user, isUserLoading, auth]);
+
   const handleGenerate = async (subject: string) => {
+    if (!user || !db) return;
+    
     setIsLoading(true);
     try {
       const result = await generatePersonalizedLesson({ subject });
-      setLesson(result);
+      
+      // Persistence logic
+      const sessionRef = doc(collection(db, "users", user.uid, "learningSessions"));
+      const sessionId = sessionRef.id;
+      
+      const now = new Date().toISOString();
+      
+      // 1. Create Learning Session
+      setDocumentNonBlocking(sessionRef, {
+        id: sessionId,
+        userId: user.uid,
+        subject,
+        status: 'in_progress',
+        createdAt: now,
+        updatedAt: now,
+      }, { merge: true });
+
+      // 2. Create Lesson Plan
+      const planRef = doc(collection(db, "users", user.uid, "learningSessions", sessionId, "lessonPlans"));
+      const planId = planRef.id;
+      
+      const moduleIds: string[] = [];
+      result.modules.forEach((mod, idx) => {
+        const modRef = doc(collection(db, "users", user.uid, "learningSessions", sessionId, "lessonPlans", planId, "lessonModules"));
+        moduleIds.push(modRef.id);
+        
+        setDocumentNonBlocking(modRef, {
+          id: modRef.id,
+          lessonPlanId: planId,
+          learningSessionId: sessionId,
+          userId: user.uid,
+          title: mod.title,
+          content: mod.content,
+          order: idx,
+          createdAt: now,
+          updatedAt: now,
+        }, { merge: true });
+      });
+
+      setDocumentNonBlocking(planRef, {
+        id: planId,
+        learningSessionId: sessionId,
+        userId: user.uid,
+        title: result.lessonPlanTitle,
+        description: `Curriculum for ${subject}`,
+        moduleIds,
+        createdAt: now,
+        updatedAt: now,
+      }, { merge: true });
+
+      setLesson({ ...result, sessionId });
+      
       toast({
         title: "Lesson Plan Ready",
-        description: `We've prepared a custom curriculum for: ${subject}`,
+        description: `We've prepared and saved your custom curriculum for: ${subject}`,
       });
     } catch (error) {
       toast({
@@ -37,6 +103,14 @@ export default function Home() {
   const handleReset = () => {
     setLesson(null);
   };
+
+  if (isUserLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background">
