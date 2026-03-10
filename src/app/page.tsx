@@ -1,9 +1,11 @@
+
 "use client";
 
 import { useState } from "react";
 import { generatePersonalizedLesson, GeneratePersonalizedLessonOutput } from "@/ai/flows/generate-personalized-lesson-flow";
 import { SubjectInput } from "@/components/tutor/SubjectInput";
 import { LessonViewer } from "@/components/tutor/LessonViewer";
+import { UpgradeCard } from "@/components/tutor/UpgradeCard";
 import { useToast } from "@/hooks/use-toast";
 import { Loader2, GraduationCap } from "lucide-react";
 
@@ -39,7 +41,7 @@ export default function Home() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {!lesson ? (
-        <div className="flex-1 flex flex-col items-center justify-center">
+        <div className="flex-1 flex flex-col items-center justify-center p-4">
           {isLoading ? (
             <div className="flex flex-col items-center justify-center space-y-8 animate-in fade-in duration-500">
               <div className="relative">
@@ -56,7 +58,10 @@ export default function Home() {
               </div>
             </div>
           ) : (
-            <SubjectInput onGenerate={handleGenerate} isLoading={isLoading} />
+            <div className="w-full max-w-2xl space-y-8">
+              <SubjectInput onGenerate={handleGenerate} isLoading={isLoading} />
+              <UpgradeCard />
+            </div>
           )}
           
           <footer className="w-full py-8 border-t bg-card/30 mt-auto">
