@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "hero-learning",
+      "description": "A clean and modern learning environment with books and a computer.",
+      "imageUrl": "https://picsum.photos/seed/tutorpilot1/1200/800",
+      "imageHint": "online learning"
+    },
+    {
+      "id": "ai-tutor",
+      "description": "Abstract representation of AI assistant.",
+      "imageUrl": "https://picsum.photos/seed/tutorpilot2/600/400",
+      "imageHint": "artificial intelligence"
+    }
+  ]
 }
