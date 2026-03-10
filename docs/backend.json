@@ -1,0 +1,356 @@
+{
+  "entities": {
+    "LearningSession": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LearningSession",
+      "type": "object",
+      "description": "Represents a single learning session initiated by a user for a specific subject, serving as the root for tracking their engagement.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LearningSession entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the unique identifier of the user who initiated this learning session. (Relationship: User 1:N LearningSession)"
+        },
+        "subject": {
+          "type": "string",
+          "description": "The specific subject or topic input by the user for this session."
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of the learning session (e.g., 'in_progress', 'completed', 'archived')."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the learning session was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the learning session was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "subject",
+        "status",
+        "createdAt"
+      ]
+    },
+    "LessonPlan": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LessonPlan",
+      "type": "object",
+      "description": "Stores the AI-generated structured lesson plan for a specific learning session, outlining the overall learning path.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LessonPlan entity."
+        },
+        "learningSessionId": {
+          "type": "string",
+          "description": "Reference to the LearningSession this lesson plan belongs to. (Relationship: LearningSession 1:1 LessonPlan)"
+        },
+        "title": {
+          "type": "string",
+          "description": "The generated title for the lesson plan."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief overview or summary of the lesson plan."
+        },
+        "moduleIds": {
+          "type": "array",
+          "description": "Ordered list of references to LessonModule entities that constitute this lesson plan. (Relationship: LessonPlan 1:N LessonModule)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the lesson plan was generated.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the lesson plan was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "learningSessionId",
+        "title",
+        "description",
+        "moduleIds",
+        "createdAt"
+      ]
+    },
+    "LessonModule": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "LessonModule",
+      "type": "object",
+      "description": "Represents a distinct section or step within a generated lesson plan, containing specific learning content.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the LessonModule entity."
+        },
+        "lessonPlanId": {
+          "type": "string",
+          "description": "Reference to the LessonPlan this module belongs to. (Relationship: LessonPlan 1:N LessonModule)"
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the lesson module."
+        },
+        "order": {
+          "type": "number",
+          "description": "The numerical order of this module within its parent lesson plan, used for sequencing."
+        },
+        "content": {
+          "type": "string",
+          "description": "The actual educational material or content for this lesson module."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the lesson module was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp when the lesson module was last updated.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "lessonPlanId",
+        "title",
+        "order",
+        "content",
+        "createdAt"
+      ]
+    },
+    "UserModuleProgress": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserModuleProgress",
+      "type": "object",
+      "description": "Tracks a user's completion status for a specific lesson module within a particular learning session.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the UserModuleProgress entity."
+        },
+        "userId": {
+          "type": "string",
+          "description": "Reference to the unique identifier of the user whose progress is being tracked. (Relationship: User N:1 UserModuleProgress)"
+        },
+        "learningSessionId": {
+          "type": "string",
+          "description": "Reference to the LearningSession for which this progress is recorded. (Relationship: LearningSession N:1 UserModuleProgress)"
+        },
+        "lessonModuleId": {
+          "type": "string",
+          "description": "Reference to the LessonModule whose progress is being tracked. (Relationship: LessonModule N:1 UserModuleProgress)"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Indicates whether the user has marked this module as completed."
+        },
+        "startedAt": {
+          "type": "string",
+          "description": "Timestamp when the user first started engaging with this module within the session, if recorded.",
+          "format": "date-time"
+        },
+        "completedAt": {
+          "type": "string",
+          "description": "Timestamp when the user marked this module as completed, if applicable.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "learningSessionId",
+        "lessonModuleId",
+        "isCompleted"
+      ]
+    },
+    "InteractionMessage": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "InteractionMessage",
+      "type": "object",
+      "description": "Records individual messages exchanged during a learning session's Q&A and clarification interactions.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the InteractionMessage entity."
+        },
+        "learningSessionId": {
+          "type": "string",
+          "description": "Reference to the LearningSession this interaction message belongs to. (Relationship: LearningSession 1:N InteractionMessage)"
+        },
+        "lessonModuleId": {
+          "type": "string",
+          "description": "Optional reference to the LessonModule this interaction is contextually related to. (Relationship: LessonModule 1:N InteractionMessage)"
+        },
+        "sender": {
+          "type": "string",
+          "description": "Indicates who sent the message ('user' or 'ai')."
+        },
+        "message": {
+          "type": "string",
+          "description": "The text content of the message."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "Timestamp when the message was sent.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "learningSessionId",
+        "sender",
+        "message",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}/learningSessions/{learningSessionId}",
+        "definition": {
+          "entityName": "LearningSession",
+          "schema": {
+            "$ref": "#/backend/entities/LearningSession"
+          },
+          "description": "Stores individual learning sessions initiated by a user. The 'userId' is embedded in the path for direct ownership. Includes 'userId' field for robust authorization. Access is restricted to the owning user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns this learning session."
+            },
+            {
+              "name": "learningSessionId",
+              "description": "The unique identifier for the learning session."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/learningSessions/{learningSessionId}/lessonPlans/{lessonPlanId}",
+        "definition": {
+          "entityName": "LessonPlan",
+          "schema": {
+            "$ref": "#/backend/entities/LessonPlan"
+          },
+          "description": "Contains the AI-generated lesson plan for a specific learning session. Includes denormalized 'userId' and 'learningSessionId' fields for authorization independence, ensuring the document owner matches the path. Access is restricted to the owning user of the parent session.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the parent learning session."
+            },
+            {
+              "name": "learningSessionId",
+              "description": "The unique identifier of the parent learning session."
+            },
+            {
+              "name": "lessonPlanId",
+              "description": "The unique identifier for the lesson plan."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/learningSessions/{learningSessionId}/lessonPlans/{lessonPlanId}/lessonModules/{lessonModuleId}",
+        "definition": {
+          "entityName": "LessonModule",
+          "schema": {
+            "$ref": "#/backend/entities/LessonModule"
+          },
+          "description": "Represents distinct sections within a lesson plan. Includes denormalized 'userId', 'learningSessionId', and 'lessonPlanId' fields for authorization independence, ensuring the document owner and context match the path. Access is restricted to the owning user of the parent lesson plan.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the parent learning session."
+            },
+            {
+              "name": "learningSessionId",
+              "description": "The unique identifier of the parent learning session."
+            },
+            {
+              "name": "lessonPlanId",
+              "description": "The unique identifier of the parent lesson plan."
+            },
+            {
+              "name": "lessonModuleId",
+              "description": "The unique identifier for the lesson module."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/learningSessions/{learningSessionId}/userModuleProgress/{userModuleProgressId}",
+        "definition": {
+          "entityName": "UserModuleProgress",
+          "schema": {
+            "$ref": "#/backend/entities/UserModuleProgress"
+          },
+          "description": "Tracks a user's completion status for a specific lesson module within a learning session. Includes denormalized 'userId' and 'learningSessionId' fields for authorization independence, ensuring the document owner and context match the path. Access is restricted to the owning user.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user whose progress is being tracked."
+            },
+            {
+              "name": "learningSessionId",
+              "description": "The unique identifier of the learning session this progress belongs to."
+            },
+            {
+              "name": "userModuleProgressId",
+              "description": "The unique identifier for the user module progress record."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/learningSessions/{learningSessionId}/interactionMessages/{messageId}",
+        "definition": {
+          "entityName": "InteractionMessage",
+          "schema": {
+            "$ref": "#/backend/entities/InteractionMessage"
+          },
+          "description": "Records messages exchanged during a learning session's Q&A. Includes denormalized 'userId' and 'learningSessionId' fields for authorization independence, ensuring the document owner and context match the path. Access is restricted to the owning user of the parent session.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier of the user who owns the parent learning session."
+            },
+            {
+              "name": "learningSessionId",
+              "description": "The unique identifier of the parent learning session."
+            },
+            {
+              "name": "messageId",
+              "description": "The unique identifier for the interaction message."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to be secure, scalable, and highly debuggable by adhering to the core design principles and strategic mandates. All user-specific data is rooted under a top-level `/users/{userId}` collection, which ensures strong ownership and simplifies security rules. Each user's learning journey begins with `LearningSession` documents, followed by their related `LessonPlan`, `LessonModule`, `UserModuleProgress`, and `InteractionMessage` entities, all organized in a hierarchical subcollection structure.\n\n**Authorization Independence via Denormalization (CRITICAL):**\nThis design prioritizes Authorization Independence by ensuring that all subcollection documents (`LessonPlan`, `LessonModule`, `UserModuleProgress`, `InteractionMessage`) contain the `userId` and `learningSessionId` (and `lessonPlanId` for `LessonModule`) fields, mirroring the hierarchical path. This denormalization eliminates the need for expensive and non-atomic `get()` calls in security rules to check parent document ownership. For example, to authorize access to a `LessonModule`, the rule will only need to compare `request.auth.uid` with the `userId` field present directly within the `LessonModule` document, and also verify that the `learningSessionId` and `lessonPlanId` in the document match the respective path wildcards. This approach makes rule evaluation atomic, efficient, and easier to debug.\n\n**QAPs (Rules are not Filters):**\nThe structural segregation and path-based ownership directly support Querying All Documents (QAPs) securely. By enforcing that all user-specific collections (e.g., `/users/{userId}/learningSessions`, `/users/{userId}/learningSessions/{learningSessionId}/lessonPlans`) have the `userId` as a path parameter, security rules can simply check `request.auth.uid == userId`. This means a user can only query for their own data, and `list` operations will automatically be secure without needing complex filtering logic in the rules themselves. For instance, a query to `/users/myUserId/learningSessions` will only return sessions owned by `myUserId`, and the security rules will only permit this query if `myUserId` matches `request.auth.uid`. Any attempt to query across users' data would fail at the rule level, as `request.auth.uid` would not match the target `userId` in the path."
+  }
+}

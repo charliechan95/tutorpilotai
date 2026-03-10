@@ -1,0 +1,131 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * FIREBASE SECURITY RULES DOCUMENTATION
+     *
+     * Core Philosophy:
+     * This ruleset implements a strict User-Ownership model. Access is primarily controlled 
+     * by the hierarchical path of the data, which is rooted under /users/{userId}. 
+     *
+     * Data Structure:
+     * The application follows a deeply nested hierarchy:
+     * /users/{userId} -> /learningSessions/{sessionId} -> [lessonPlans, userModuleProgress, interactionMessages]
+     *
+     * Key Security Decisions:
+     * 1. Authorization Independence: We use denormalization (storing userId, learningSessionId, etc. 
+     *    directly on documents) to ensure security rules are fast and do not require 
+     *    additional get() lookups to parent documents.
+     * 2. Path Consistency: During creation, we strictly enforce that the internal 
+     *    relational fields (like userId) match the document path.
+     * 3. Relational Immutability: Once a document is created, the fields that link it 
+     *    to its owner or parent session (e.g., userId, learningSessionId) cannot be changed.
+     * 4. Prototyping Flexibility: While authorization is strictly enforced based on ownership, 
+     *    the schema (content fields, data types) is kept flexible to allow for rapid 
+     *    feature iteration.
+     */
+
+    // --- Helper Functions ---
+
+    /** @description Returns true if the request is from an authenticated user. */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** @description Returns true if the authenticated user's UID matches the provided userId. */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** @description Combines ownership check with a check that the resource exists. Used for updates and deletes. */
+    function isExistingOwner(userId) {
+      return resource != null && isOwner(userId);
+    }
+
+    // --- Rules for Collections ---
+
+    /**
+     * @description Rules for the user profile root document.
+     * @path /users/{userId}
+     * @allow (create) if the authenticated user matches the userId.
+     * @deny (create) if the UID does not match the path.
+     * @principle Self-Creation: Allows users to initialize their own root document.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update, delete: if isExistingOwner(userId);
+
+      /**
+       * @description Rules for learning sessions initiated by a user.
+       * @path /users/{userId}/learningSessions/{learningSessionId}
+       * @allow (create) if authenticated owner and userId field matches the path.
+       * @deny (update) if attempting to change the owning userId.
+       * @principle Ownership: Only the session creator can access or modify the session.
+       */
+      match /learningSessions/{learningSessionId} {
+        allow get, list: if isOwner(userId);
+        allow create: if isOwner(userId) && request.resource.data.userId == userId;
+        allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId;
+        allow delete: if isExistingOwner(userId);
+
+        /**
+         * @description Rules for AI-generated lesson plans within a session.
+         * @path /users/{userId}/learningSessions/{learningSessionId}/lessonPlans/{lessonPlanId}
+         * @allow (create) if data links correctly to the parent session and user.
+         * @deny (list) if the requester is not the session owner.
+         * @principle Relational Integrity: Ensures documents are bound to the correct user and session context.
+         */
+        match /lessonPlans/{lessonPlanId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.learningSessionId == learningSessionId;
+          allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.learningSessionId == resource.data.learningSessionId;
+          allow delete: if isExistingOwner(userId);
+
+          /**
+           * @description Rules for specific modules within a lesson plan.
+           * @path /users/{userId}/learningSessions/{learningSessionId}/lessonPlans/{lessonPlanId}/lessonModules/{lessonModuleId}
+           * @allow (create) if path wildcards match internal link fields.
+           * @deny (update) if attempting to move a module to a different plan or session.
+           * @principle Authorization Independence: Validates links without parent lookups.
+           */
+          match /lessonModules/{lessonModuleId} {
+            allow get, list: if isOwner(userId);
+            allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.learningSessionId == learningSessionId && request.resource.data.lessonPlanId == lessonPlanId;
+            allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.learningSessionId == resource.data.learningSessionId && request.resource.data.lessonPlanId == resource.data.lessonPlanId;
+            allow delete: if isExistingOwner(userId);
+          }
+        }
+
+        /**
+         * @description Rules for tracking user progress on modules.
+         * @path /users/{userId}/learningSessions/{learningSessionId}/userModuleProgress/{userModuleProgressId}
+         * @allow (get) if the authenticated user is the progress owner.
+         * @deny (create) if the user tries to save progress for another user's session.
+         * @principle Path-Based Security: Roots private progress tracking under the user's tree.
+         */
+        match /userModuleProgress/{userModuleProgressId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.learningSessionId == learningSessionId;
+          allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.learningSessionId == resource.data.learningSessionId;
+          allow delete: if isExistingOwner(userId);
+        }
+
+        /**
+         * @description Rules for chat messages exchanged in a session.
+         * @path /users/{userId}/learningSessions/{learningSessionId}/interactionMessages/{messageId}
+         * @allow (list) if the user is viewing messages from their own session.
+         * @deny (update) if the message data linkage is altered.
+         * @principle Contextual Integrity: Ensures messages remain associated with the correct learning context.
+         */
+        match /interactionMessages/{messageId} {
+          allow get, list: if isOwner(userId);
+          allow create: if isOwner(userId) && request.resource.data.userId == userId && request.resource.data.learningSessionId == learningSessionId;
+          allow update: if isExistingOwner(userId) && request.resource.data.userId == resource.data.userId && request.resource.data.learningSessionId == resource.data.learningSessionId;
+          allow delete: if isExistingOwner(userId);
+        }
+      }
+    }
+  }
+}
